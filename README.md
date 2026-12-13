@@ -1,48 +1,42 @@
-# telemetry-ops
+# `telemetry-ops`
 
-Deterministic AIoT edge telemetry and neuro-symbolic safety verification for a
-**Cold-Chain Induction & Sorter Cell**.
+**AIoT edge telemetry & neuro-symbolic Cold-Chain Induction & Sorter Cell verifier** combining `Protobuf Edition 2023`, async `gRPC` bidirectional streaming, `Eclipse Mosquitto 2.0` MQTT bridging, a `DuckDB` bitemporal graph ledger, `Z3` SMT safety proofs, and `FastMCP` `stdio` tools.
 
-## Business Purpose
+### How It Works (`Input -> Action -> Output`)
 
-Cold-chain logistics cells handle chilled (`0..4 C`) and frozen (`-25..-18 C`)
-totes on high-speed conveyor sorters. Unchecked thermal excursions spoil
-inventory, while belt overspeed, diverter interlock races, or clock skew risk
-mechanical damage and misrouting. `telemetry-ops` enforces fail-closed actuator
-control with mathematical proof artifacts and full bitemporal auditability.
+- **Input:** Binary `CellTelemetryEnvelope` frames (`TelemetryFrame`, `ToteEvent`, `GraphPatchBatch`) arriving over `MQTT` (`telemetry/<cell_id>/+`) or `gRPC` `StreamCellControl`.
+- **Action:** Validates explicit-presence `Protobuf Edition 2023` fields into `Pydantic v2` models, reconciles half-open `[valid_from_ms, valid_to_ms)` intervals in `DuckDB`, and proves thermal, kinematic, diverter interlock, and clock-skew invariants in `Z3` (`250 ms` timeout, minimal `unsat_core`).
+- **Output:** Emits deterministic fail-closed `ActuatorCommand` verdicts (`EMERGENCY_HALT` > `QUARANTINE_DIVERT` > `BYPASS_HOLDING_LOOP` > `ROUTE_NORMAL` > `HEARTBEAT_OK`) back to edge actuators.
 
-## Core Capabilities
+- **Who It Is For:** Industrial AIoT engineers, warehouse automation leads, and AI QA / systems architects verifying safety-critical cyber-physical control loops with formal SMT proofs and bitemporal auditability.
+- **Engineering Standards & Verification Pyramid:** [docs/ENGINEERING_PROFILE.md](docs/ENGINEERING_PROFILE.md)
+- **Release History:** [CHANGELOG.md](CHANGELOG.md)
+- **Portfolio & Engineering SSoT:** [spanskikh/spanskikh](https://github.com/spanskikh/spanskikh)
 
-- **Wire Contracts (`codec.py`)**: Strict Protobuf Edition 2023 converters with
-  explicit scalar presence, rejecting `*_UNSPECIFIED` enums, empty `oneof`
-  envelopes, and negative timestamps.
-- **Z3 Safety Verifier (`verifier.py`)**: Bounded `250 ms` SMT solver with named
-  `assert_and_track` invariants, minimal `unsat_core` extraction, and strict
-  fail-closed precedence:
-  `EMERGENCY_HALT > QUARANTINE_DIVERT > BYPASS_HOLDING_LOOP > ROUTE_NORMAL > HEARTBEAT_OK`.
-- **Bitemporal State Ledger (`bitemporal_graph.py`)**: DuckDB-backed half-open
-  `[valid_from_ms, valid_to_ms)` and `[tx_from_ms, tx_to_ms)` history supporting
-  `UPSERT`, `CLOSE_INTERVAL`, retroactive split reconciliation, and `batch_id`
-  idempotency.
-- **Chaos & Edge Transport (`chaos.py`, `transport.py`)**: Seeded, PRNG-isolated
-  fault injection plus async gRPC bidirectional streaming (`CellControlService`)
-  and a loopback Mosquitto MQTT bridge.
-- **Read-Only FastMCP Server (`mcp_server.py`)**: Offline stdio MCP server
-  exposing `telemetry_*` inspection, verification, bitemporal query, and chaos
-  simulation tools disjoint from cluster-management surfaces.
+## Goal-Traceability Matrix
 
-## Local Broker & Verification
+| Explicit Business & Technical Goals | Implicit Constraints & Non-Claims | Success Criteria (Exit Gates) | Risks & Mitigations | Tests & Metrics |
+| :--- | :--- | :--- | :--- | :--- |
+| **Prevent undetected cold-chain thermal spoilage, diverter gate collisions, and out-of-order telemetry corruption** in a simulated Cold-Chain Induction & Sorter Cell via `Protobuf Edition 2023` contracts, async `gRPC` + `Mosquitto 2.0` bridging, `DuckDB` bitemporal state tracking, `Z3` SMT formal invariants, and 4 disjoint `FastMCP` `stdio` tools. | **Local-first, zero paid cloud APIs or external SaaS brokers;** Mosquitto binds strictly to `127.0.0.1:18883` and `Dockerfile` runs as non-root `USER appuser`. **Non-Claims:** uses simulated cell topology and synthetic fault profiles with zero real warehouse PII or proprietary PLC vendor data; offline CI proves formal Z3 invariant soundness, bitemporal interval consistency, and seeded chaos determinism rather than physical PLC actuator timing. | `0.0%` false-`SAT` escape rate across Z3 and `Hypothesis` fault suites; `< 250 ms` Z3 solver timeout ceiling; `100%` bit-identical command streams for identical chaos seeds; `100%` `batch_id` idempotency in `DuckDB`; `4/4` disjoint `telemetry_*` `FastMCP` `stdio` tools; `0` `ruff` / `mypy --strict` errors. | **Cumulative thermal excursion** (`>120s` chilled / `>90s` frozen) -> `Z3` `inv_cold_chain_excursion` routes tote to quarantine gate `3` (`QUARANTINE_DIVERT`); **Simultaneous adjacent gate firing (`<150ms`) or clock skew (`>500ms`)** -> fail-closed `EMERGENCY_HALT` with minimal `unsat_core`; **Jammed diverter gate** -> `BYPASS_HOLDING_LOOP`; **Late-arriving edge patches** -> half-open `[valid_from_ms, valid_to_ms)` bitemporal splitting in `DuckDB`. | `35` offline unit, Protobuf Edition 2023, Z3 SMT, DuckDB bitemporal, Hypothesis chaos, and FastMCP contract tests (`tests/test_proto_contracts.py`, `tests/test_z3_invariants.py`, `tests/test_bitemporal_graph.py`, `tests/test_chaos_properties.py`, `tests/test_mcp_contract.py`) in `4.70 s`, plus `@pytest.mark.integration` live Mosquitto-gRPC-Z3 roundtrip test (`tests/test_live_broker_integration.py`). |
 
-Start the loopback-only Mosquitto broker (`127.0.0.1:18883`):
+## External Demo Scenarios
+
+### Demo Track A: Business / Hiring Manager
+
+**Goal (60 seconds, zero external APIs or warehouse hardware):** Verify how a formal safety supervisor intercepts a cold-chain temperature excursion before a perishable tote is routed into normal dispatch, while allowing compliant totes to flow uninterrupted.
+
+1. **What fails without this gate:** Network jitter, clock drift, or brief refrigeration spikes cause naive threshold scripts to either miss cumulative cold-chain excursions (spoiling chilled/frozen inventory) or trigger conflicting diverter gates simultaneously (jamming sorter lanes).
+2. **Run one self-contained offline check:** Execute `.venv/bin/pytest -v tests/test_z3_invariants.py tests/test_chaos_properties.py` (or `.venv/bin/python -m telemetry_ops.mcp_server`).
+3. **Inspect deterministic business evidence:** Compliant chilled totes (`0.0–4.0 C`) receive `ROUTE_NORMAL`, totes exceeding cumulative thermal excursion budgets (`> 120 s`) automatically divert to Quarantine Gate 3 (`QUARANTINE_DIVERT`), jammed gates reroute to the holding loop (`BYPASS_HOLDING_LOOP`), and unsafe interlock/clock faults halt the cell (`EMERGENCY_HALT`) with exact machine-readable root causes.
+
+### Demo Track B: Technical / Systems Architect
+
+Reproduce the Protobuf Edition 2023 descriptor checks, Z3 `unsat_core` proofs, DuckDB bitemporal time-travel queries, Hypothesis chaos suites, and live Mosquitto-gRPC roundtrip:
 
 ```bash
-docker compose up -d mosquitto
-```
+# 1. Run static lint, strict mypy, and full offline verification suite (35 tests)
+.venv/bin/ruff check src tests && .venv/bin/mypy --strict src && .venv/bin/pytest -v -m "not integration"
 
-Run offline verification via the logged wrapper:
-
-```bash
-./scripts/run_logged.sh ruff -- .venv/bin/ruff check src tests
-./scripts/run_logged.sh mypy -- .venv/bin/mypy --strict src
-./scripts/run_logged.sh pytest -- .venv/bin/pytest -v -m "not integration"
+# 2. Run live Mosquitto (127.0.0.1:18883) -> gRPC -> Z3 -> MQTT integration test
+docker compose up -d && .venv/bin/pytest -v -m integration && docker compose down
 ```
