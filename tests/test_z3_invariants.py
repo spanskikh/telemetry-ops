@@ -287,15 +287,22 @@ def test_named_unsat_core_and_determinism() -> None:
     from telemetry_ops.verifier import CellInvariantVerifier
 
     verifier = CellInvariantVerifier(CellTopology())
-    args = {
-        "reading": _make_reading(sensor_healthy=False),
-        "tote": _make_tote(),
-        "elapsed_since_last_gate_ms": 100,
-        "heartbeat_age_ms": 450,
-        "controller_ts_ms": 10_900,
-    }
-    first = verifier.verify(**args)
-    second = verifier.verify(**args)
+    reading = _make_reading(sensor_healthy=False)
+    tote = _make_tote()
+    first = verifier.verify(
+        reading=reading,
+        tote=tote,
+        elapsed_since_last_gate_ms=100,
+        heartbeat_age_ms=450,
+        controller_ts_ms=10_900,
+    )
+    second = verifier.verify(
+        reading=reading,
+        tote=tote,
+        elapsed_since_last_gate_ms=100,
+        heartbeat_age_ms=450,
+        controller_ts_ms=10_900,
+    )
 
     assert first.sat is False
     assert first.recommended_action == ActionKind.EMERGENCY_HALT

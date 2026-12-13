@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from collections.abc import Sequence
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -18,7 +19,7 @@ from telemetry_ops.models import (
 )
 
 
-def _canonical_trace(steps: list[object]) -> str:
+def _canonical_trace(steps: Sequence[object]) -> str:
     """Serialize deterministic run fields, excluding wall-clock solver_ms."""
     records = []
     for step in steps:
