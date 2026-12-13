@@ -1,0 +1,9 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: telemetry-ops-mosquitto
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18883:18883"
+    volumes:
+      - ./config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro

@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telemetry-ops"
+version = "0.1.0"
+description = "AIoT edge telemetry and neuro-symbolic Cold-Chain Induction & Sorter Cell verifier"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "aiomqtt>=2.3.0",
+    "duckdb>=1.1.0",
+    "fastmcp>=2.0.0",
+    "grpcio>=1.66.0",
+    "grpcio-tools>=1.66.0",
+    "protobuf>=5.28.0",
+    "pydantic>=2.9.0",
+    "z3-solver>=4.13.0",
+]
+
+[dependency-groups]
+dev = [
+    "grpc-stubs>=1.53.0.5",
+    "hypothesis>=6.115.0",
+    "mypy>=1.13.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.8.0",
+    "types-protobuf>=5.28.0.20241030",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*_pb2.py", "*_pb2.pyi", "*_pb2_grpc.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["telemetry_ops"]
+
+[[tool.mypy.overrides]]
+module = [
+    "telemetry_ops.proto.*",
+    "z3",
+    "z3.*",
+    "aiomqtt",
+    "aiomqtt.*",
+    "duckdb",
+    "duckdb.*",
+]
+ignore_missing_imports = true
+ignore_errors = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+    "integration: requires live local Mosquitto broker or external service",
+]

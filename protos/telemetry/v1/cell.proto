@@ -1,0 +1,95 @@
+edition = "2023";
+
+package telemetry.v1;
+
+option features.field_presence = EXPLICIT;
+
+enum ColdZone {
+  COLD_ZONE_UNSPECIFIED = 0;
+  COLD_ZONE_CHILLED = 1;
+  COLD_ZONE_FROZEN = 2;
+}
+
+enum ToteStage {
+  TOTE_STAGE_UNSPECIFIED = 0;
+  TOTE_STAGE_INDUCTED = 1;
+  TOTE_STAGE_ZONE_TRANSIT = 2;
+  TOTE_STAGE_DIVERT_APPROACH = 3;
+  TOTE_STAGE_DIVERTED = 4;
+  TOTE_STAGE_HOLDING_LOOP = 5;
+}
+
+enum PatchOperation {
+  PATCH_OPERATION_UNSPECIFIED = 0;
+  PATCH_OPERATION_UPSERT = 1;
+  PATCH_OPERATION_CLOSE_INTERVAL = 2;
+}
+
+enum ActuatorAction {
+  ACTUATOR_ACTION_UNSPECIFIED = 0;
+  ACTUATOR_ACTION_HEARTBEAT_OK = 1;
+  ACTUATOR_ACTION_ROUTE_NORMAL = 2;
+  ACTUATOR_ACTION_QUARANTINE_DIVERT = 3;
+  ACTUATOR_ACTION_BYPASS_HOLDING_LOOP = 4;
+  ACTUATOR_ACTION_EMERGENCY_HALT = 5;
+}
+
+message TelemetryFrame {
+  string sensor_id = 1;
+  ColdZone zone = 2;
+  uint64 seq_no = 3;
+  int64 event_ts_ms = 4;
+  double temperature_c = 5;
+  double humidity_pct = 6;
+  double belt_speed_mps = 7;
+  bool sensor_healthy = 8;
+}
+
+message ToteEvent {
+  string tote_id = 1;
+  ColdZone required_zone = 2;
+  ToteStage stage = 3;
+  uint32 gate_id = 4;
+  double position_m = 5;
+  int64 event_ts_ms = 6;
+  bool diverter_jammed = 7;
+}
+
+message GraphEdgePatch {
+  string entity_id = 1;
+  string attribute = 2;
+  string value_json = 3;
+  int64 valid_from_ms = 4;
+  int64 valid_to_ms = 5;
+  PatchOperation op = 6;
+}
+
+message GraphPatchBatch {
+  string batch_id = 1;
+  int64 ingest_ts_ms = 2;
+  repeated GraphEdgePatch patches = 3;
+}
+
+message CellTelemetryEnvelope {
+  string cell_id = 1;
+  oneof payload {
+    TelemetryFrame frame = 2;
+    ToteEvent tote_event = 3;
+    GraphPatchBatch patch_batch = 4;
+  }
+}
+
+message ActuatorCommand {
+  string command_id = 1;
+  string cell_id = 2;
+  string tote_id = 3;
+  uint32 target_gate_id = 4;
+  ActuatorAction action = 5;
+  int64 issued_ts_ms = 6;
+  string z3_verdict = 7;
+  string unsat_core_summary = 8;
+}
+
+service CellControlService {
+  rpc StreamCellControl(stream CellTelemetryEnvelope) returns (stream ActuatorCommand);
+}

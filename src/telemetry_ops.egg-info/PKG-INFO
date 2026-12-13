@@ -1,0 +1,14 @@
+Metadata-Version: 2.4
+Name: telemetry-ops
+Version: 0.1.0
+Summary: AIoT edge telemetry and neuro-symbolic Cold-Chain Induction & Sorter Cell verifier
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+Requires-Dist: aiomqtt>=2.3.0
+Requires-Dist: duckdb>=1.1.0
+Requires-Dist: fastmcp>=2.0.0
+Requires-Dist: grpcio>=1.66.0
+Requires-Dist: grpcio-tools>=1.66.0
+Requires-Dist: protobuf>=5.28.0
+Requires-Dist: pydantic>=2.9.0
+Requires-Dist: z3-solver>=4.13.0
