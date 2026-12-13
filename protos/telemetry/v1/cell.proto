@@ -34,6 +34,14 @@ enum ActuatorAction {
   ACTUATOR_ACTION_EMERGENCY_HALT = 5;
 }
 
+enum ActuatorAckStatus {
+  ACTUATOR_ACK_STATUS_UNSPECIFIED = 0;
+  ACTUATOR_ACK_STATUS_ACCEPTED = 1;
+  ACTUATOR_ACK_STATUS_REJECTED = 2;
+  ACTUATOR_ACK_STATUS_TIMEOUT = 3;
+  ACTUATOR_ACK_STATUS_RESET = 4;
+}
+
 message TelemetryFrame {
   string sensor_id = 1;
   ColdZone zone = 2;
@@ -68,6 +76,18 @@ message GraphPatchBatch {
   string batch_id = 1;
   int64 ingest_ts_ms = 2;
   repeated GraphEdgePatch patches = 3;
+  string traceparent = 4;
+}
+
+message ActuatorAck {
+  string command_id = 1;
+  string cell_id = 2;
+  uint32 gate_id = 3;
+  bool accepted = 4;
+  int64 ack_ts_ms = 5;
+  string reason = 6;
+  string traceparent = 7;
+  ActuatorAckStatus status = 8;
 }
 
 message CellTelemetryEnvelope {
@@ -76,7 +96,9 @@ message CellTelemetryEnvelope {
     TelemetryFrame frame = 2;
     ToteEvent tote_event = 3;
     GraphPatchBatch patch_batch = 4;
+    ActuatorAck actuator_ack = 5;
   }
+  string traceparent = 6;
 }
 
 message ActuatorCommand {
@@ -88,6 +110,7 @@ message ActuatorCommand {
   int64 issued_ts_ms = 6;
   string z3_verdict = 7;
   string unsat_core_summary = 8;
+  string traceparent = 9;
 }
 
 service CellControlService {

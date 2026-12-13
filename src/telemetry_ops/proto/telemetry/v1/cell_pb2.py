@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x17telemetry/v1/cell.proto\x12\x0ctelemetry.v1\"\xcb\x01\n\x0eTelemetryFrame\x12\x11\n\tsensor_id\x18\x01 \x01(\t\x12$\n\x04zone\x18\x02 \x01(\x0e\x32\x16.telemetry.v1.ColdZone\x12\x0e\n\x06seq_no\x18\x03 \x01(\x04\x12\x13\n\x0b\x65vent_ts_ms\x18\x04 \x01(\x03\x12\x15\n\rtemperature_c\x18\x05 \x01(\x01\x12\x14\n\x0chumidity_pct\x18\x06 \x01(\x01\x12\x16\n\x0e\x62\x65lt_speed_mps\x18\x07 \x01(\x01\x12\x16\n\x0esensor_healthy\x18\x08 \x01(\x08\"\xc6\x01\n\tToteEvent\x12\x0f\n\x07tote_id\x18\x01 \x01(\t\x12-\n\rrequired_zone\x18\x02 \x01(\x0e\x32\x16.telemetry.v1.ColdZone\x12&\n\x05stage\x18\x03 \x01(\x0e\x32\x17.telemetry.v1.ToteStage\x12\x0f\n\x07gate_id\x18\x04 \x01(\r\x12\x12\n\nposition_m\x18\x05 \x01(\x01\x12\x13\n\x0b\x65vent_ts_ms\x18\x06 \x01(\x03\x12\x17\n\x0f\x64iverter_jammed\x18\x07 \x01(\x08\"\xa0\x01\n\x0eGraphEdgePatch\x12\x11\n\tentity_id\x18\x01 \x01(\t\x12\x11\n\tattribute\x18\x02 \x01(\t\x12\x12\n\nvalue_json\x18\x03 \x01(\t\x12\x15\n\rvalid_from_ms\x18\x04 \x01(\x03\x12\x13\n\x0bvalid_to_ms\x18\x05 \x01(\x03\x12(\n\x02op\x18\x06 \x01(\x0e\x32\x1c.telemetry.v1.PatchOperation\"h\n\x0fGraphPatchBatch\x12\x10\n\x08\x62\x61tch_id\x18\x01 \x01(\t\x12\x14\n\x0cingest_ts_ms\x18\x02 \x01(\x03\x12-\n\x07patches\x18\x03 \x03(\x0b\x32\x1c.telemetry.v1.GraphEdgePatch\"\xc7\x01\n\x15\x43\x65llTelemetryEnvelope\x12\x0f\n\x07\x63\x65ll_id\x18\x01 \x01(\t\x12-\n\x05\x66rame\x18\x02 \x01(\x0b\x32\x1c.telemetry.v1.TelemetryFrameH\x00\x12-\n\ntote_event\x18\x03 \x01(\x0b\x32\x17.telemetry.v1.ToteEventH\x00\x12\x34\n\x0bpatch_batch\x18\x04 \x01(\x0b\x32\x1d.telemetry.v1.GraphPatchBatchH\x00\x42\t\n\x07payload\"\xd3\x01\n\x0f\x41\x63tuatorCommand\x12\x12\n\ncommand_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63\x65ll_id\x18\x02 \x01(\t\x12\x0f\n\x07tote_id\x18\x03 \x01(\t\x12\x16\n\x0etarget_gate_id\x18\x04 \x01(\r\x12,\n\x06\x61\x63tion\x18\x05 \x01(\x0e\x32\x1c.telemetry.v1.ActuatorAction\x12\x14\n\x0cissued_ts_ms\x18\x06 \x01(\x03\x12\x12\n\nz3_verdict\x18\x07 \x01(\t\x12\x1a\n\x12unsat_core_summary\x18\x08 \x01(\t*R\n\x08\x43oldZone\x12\x19\n\x15\x43OLD_ZONE_UNSPECIFIED\x10\x00\x12\x15\n\x11\x43OLD_ZONE_CHILLED\x10\x01\x12\x14\n\x10\x43OLD_ZONE_FROZEN\x10\x02*\xb3\x01\n\tToteStage\x12\x1a\n\x16TOTE_STAGE_UNSPECIFIED\x10\x00\x12\x17\n\x13TOTE_STAGE_INDUCTED\x10\x01\x12\x1b\n\x17TOTE_STAGE_ZONE_TRANSIT\x10\x02\x12\x1e\n\x1aTOTE_STAGE_DIVERT_APPROACH\x10\x03\x12\x17\n\x13TOTE_STAGE_DIVERTED\x10\x04\x12\x1b\n\x17TOTE_STAGE_HOLDING_LOOP\x10\x05*q\n\x0ePatchOperation\x12\x1f\n\x1bPATCH_OPERATION_UNSPECIFIED\x10\x00\x12\x1a\n\x16PATCH_OPERATION_UPSERT\x10\x01\x12\"\n\x1ePATCH_OPERATION_CLOSE_INTERVAL\x10\x02*\xe9\x01\n\x0e\x41\x63tuatorAction\x12\x1f\n\x1b\x41\x43TUATOR_ACTION_UNSPECIFIED\x10\x00\x12 \n\x1c\x41\x43TUATOR_ACTION_HEARTBEAT_OK\x10\x01\x12 \n\x1c\x41\x43TUATOR_ACTION_ROUTE_NORMAL\x10\x02\x12%\n!ACTUATOR_ACTION_QUARANTINE_DIVERT\x10\x03\x12\'\n#ACTUATOR_ACTION_BYPASS_HOLDING_LOOP\x10\x04\x12\"\n\x1e\x41\x43TUATOR_ACTION_EMERGENCY_HALT\x10\x05\x32q\n\x12\x43\x65llControlService\x12[\n\x11StreamCellControl\x12#.telemetry.v1.CellTelemetryEnvelope\x1a\x1d.telemetry.v1.ActuatorCommand(\x01\x30\x01\x42\x05\x92\x03\x02\x08\x01\x62\x08\x65\x64itionsp\xe8\x07')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x17telemetry/v1/cell.proto\x12\x0ctelemetry.v1\"\xcb\x01\n\x0eTelemetryFrame\x12\x11\n\tsensor_id\x18\x01 \x01(\t\x12$\n\x04zone\x18\x02 \x01(\x0e\x32\x16.telemetry.v1.ColdZone\x12\x0e\n\x06seq_no\x18\x03 \x01(\x04\x12\x13\n\x0b\x65vent_ts_ms\x18\x04 \x01(\x03\x12\x15\n\rtemperature_c\x18\x05 \x01(\x01\x12\x14\n\x0chumidity_pct\x18\x06 \x01(\x01\x12\x16\n\x0e\x62\x65lt_speed_mps\x18\x07 \x01(\x01\x12\x16\n\x0esensor_healthy\x18\x08 \x01(\x08\"\xc6\x01\n\tToteEvent\x12\x0f\n\x07tote_id\x18\x01 \x01(\t\x12-\n\rrequired_zone\x18\x02 \x01(\x0e\x32\x16.telemetry.v1.ColdZone\x12&\n\x05stage\x18\x03 \x01(\x0e\x32\x17.telemetry.v1.ToteStage\x12\x0f\n\x07gate_id\x18\x04 \x01(\r\x12\x12\n\nposition_m\x18\x05 \x01(\x01\x12\x13\n\x0b\x65vent_ts_ms\x18\x06 \x01(\x03\x12\x17\n\x0f\x64iverter_jammed\x18\x07 \x01(\x08\"\xa0\x01\n\x0eGraphEdgePatch\x12\x11\n\tentity_id\x18\x01 \x01(\t\x12\x11\n\tattribute\x18\x02 \x01(\t\x12\x12\n\nvalue_json\x18\x03 \x01(\t\x12\x15\n\rvalid_from_ms\x18\x04 \x01(\x03\x12\x13\n\x0bvalid_to_ms\x18\x05 \x01(\x03\x12(\n\x02op\x18\x06 \x01(\x0e\x32\x1c.telemetry.v1.PatchOperation\"}\n\x0fGraphPatchBatch\x12\x10\n\x08\x62\x61tch_id\x18\x01 \x01(\t\x12\x14\n\x0cingest_ts_ms\x18\x02 \x01(\x03\x12-\n\x07patches\x18\x03 \x03(\x0b\x32\x1c.telemetry.v1.GraphEdgePatch\x12\x13\n\x0btraceparent\x18\x04 \x01(\t\"\xbe\x01\n\x0b\x41\x63tuatorAck\x12\x12\n\ncommand_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63\x65ll_id\x18\x02 \x01(\t\x12\x0f\n\x07gate_id\x18\x03 \x01(\r\x12\x10\n\x08\x61\x63\x63\x65pted\x18\x04 \x01(\x08\x12\x11\n\tack_ts_ms\x18\x05 \x01(\x03\x12\x0e\n\x06reason\x18\x06 \x01(\t\x12\x13\n\x0btraceparent\x18\x07 \x01(\t\x12/\n\x06status\x18\x08 \x01(\x0e\x32\x1f.telemetry.v1.ActuatorAckStatus\"\x8f\x02\n\x15\x43\x65llTelemetryEnvelope\x12\x0f\n\x07\x63\x65ll_id\x18\x01 \x01(\t\x12-\n\x05\x66rame\x18\x02 \x01(\x0b\x32\x1c.telemetry.v1.TelemetryFrameH\x00\x12-\n\ntote_event\x18\x03 \x01(\x0b\x32\x17.telemetry.v1.ToteEventH\x00\x12\x34\n\x0bpatch_batch\x18\x04 \x01(\x0b\x32\x1d.telemetry.v1.GraphPatchBatchH\x00\x12\x31\n\x0c\x61\x63tuator_ack\x18\x05 \x01(\x0b\x32\x19.telemetry.v1.ActuatorAckH\x00\x12\x13\n\x0btraceparent\x18\x06 \x01(\tB\t\n\x07payload\"\xe8\x01\n\x0f\x41\x63tuatorCommand\x12\x12\n\ncommand_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63\x65ll_id\x18\x02 \x01(\t\x12\x0f\n\x07tote_id\x18\x03 \x01(\t\x12\x16\n\x0etarget_gate_id\x18\x04 \x01(\r\x12,\n\x06\x61\x63tion\x18\x05 \x01(\x0e\x32\x1c.telemetry.v1.ActuatorAction\x12\x14\n\x0cissued_ts_ms\x18\x06 \x01(\x03\x12\x12\n\nz3_verdict\x18\x07 \x01(\t\x12\x1a\n\x12unsat_core_summary\x18\x08 \x01(\t\x12\x13\n\x0btraceparent\x18\t \x01(\t*R\n\x08\x43oldZone\x12\x19\n\x15\x43OLD_ZONE_UNSPECIFIED\x10\x00\x12\x15\n\x11\x43OLD_ZONE_CHILLED\x10\x01\x12\x14\n\x10\x43OLD_ZONE_FROZEN\x10\x02*\xb3\x01\n\tToteStage\x12\x1a\n\x16TOTE_STAGE_UNSPECIFIED\x10\x00\x12\x17\n\x13TOTE_STAGE_INDUCTED\x10\x01\x12\x1b\n\x17TOTE_STAGE_ZONE_TRANSIT\x10\x02\x12\x1e\n\x1aTOTE_STAGE_DIVERT_APPROACH\x10\x03\x12\x17\n\x13TOTE_STAGE_DIVERTED\x10\x04\x12\x1b\n\x17TOTE_STAGE_HOLDING_LOOP\x10\x05*q\n\x0ePatchOperation\x12\x1f\n\x1bPATCH_OPERATION_UNSPECIFIED\x10\x00\x12\x1a\n\x16PATCH_OPERATION_UPSERT\x10\x01\x12\"\n\x1ePATCH_OPERATION_CLOSE_INTERVAL\x10\x02*\xe9\x01\n\x0e\x41\x63tuatorAction\x12\x1f\n\x1b\x41\x43TUATOR_ACTION_UNSPECIFIED\x10\x00\x12 \n\x1c\x41\x43TUATOR_ACTION_HEARTBEAT_OK\x10\x01\x12 \n\x1c\x41\x43TUATOR_ACTION_ROUTE_NORMAL\x10\x02\x12%\n!ACTUATOR_ACTION_QUARANTINE_DIVERT\x10\x03\x12\'\n#ACTUATOR_ACTION_BYPASS_HOLDING_LOOP\x10\x04\x12\"\n\x1e\x41\x43TUATOR_ACTION_EMERGENCY_HALT\x10\x05*\xbc\x01\n\x11\x41\x63tuatorAckStatus\x12#\n\x1f\x41\x43TUATOR_ACK_STATUS_UNSPECIFIED\x10\x00\x12 \n\x1c\x41\x43TUATOR_ACK_STATUS_ACCEPTED\x10\x01\x12 \n\x1c\x41\x43TUATOR_ACK_STATUS_REJECTED\x10\x02\x12\x1f\n\x1b\x41\x43TUATOR_ACK_STATUS_TIMEOUT\x10\x03\x12\x1d\n\x19\x41\x43TUATOR_ACK_STATUS_RESET\x10\x04\x32q\n\x12\x43\x65llControlService\x12[\n\x11StreamCellControl\x12#.telemetry.v1.CellTelemetryEnvelope\x1a\x1d.telemetry.v1.ActuatorCommand(\x01\x30\x01\x42\x05\x92\x03\x02\x08\x01\x62\x08\x65\x64itionsp\xe8\x07')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,14 +32,16 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'telemetry.v1.cell_pb2', _gl
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'\222\003\002\010\001'
-  _globals['_COLDZONE']._serialized_start=1133
-  _globals['_COLDZONE']._serialized_end=1215
-  _globals['_TOTESTAGE']._serialized_start=1218
-  _globals['_TOTESTAGE']._serialized_end=1397
-  _globals['_PATCHOPERATION']._serialized_start=1399
-  _globals['_PATCHOPERATION']._serialized_end=1512
-  _globals['_ACTUATORACTION']._serialized_start=1515
-  _globals['_ACTUATORACTION']._serialized_end=1748
+  _globals['_COLDZONE']._serialized_start=1440
+  _globals['_COLDZONE']._serialized_end=1522
+  _globals['_TOTESTAGE']._serialized_start=1525
+  _globals['_TOTESTAGE']._serialized_end=1704
+  _globals['_PATCHOPERATION']._serialized_start=1706
+  _globals['_PATCHOPERATION']._serialized_end=1819
+  _globals['_ACTUATORACTION']._serialized_start=1822
+  _globals['_ACTUATORACTION']._serialized_end=2055
+  _globals['_ACTUATORACKSTATUS']._serialized_start=2058
+  _globals['_ACTUATORACKSTATUS']._serialized_end=2246
   _globals['_TELEMETRYFRAME']._serialized_start=42
   _globals['_TELEMETRYFRAME']._serialized_end=245
   _globals['_TOTEEVENT']._serialized_start=248
@@ -47,11 +49,13 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_GRAPHEDGEPATCH']._serialized_start=449
   _globals['_GRAPHEDGEPATCH']._serialized_end=609
   _globals['_GRAPHPATCHBATCH']._serialized_start=611
-  _globals['_GRAPHPATCHBATCH']._serialized_end=715
-  _globals['_CELLTELEMETRYENVELOPE']._serialized_start=718
-  _globals['_CELLTELEMETRYENVELOPE']._serialized_end=917
-  _globals['_ACTUATORCOMMAND']._serialized_start=920
-  _globals['_ACTUATORCOMMAND']._serialized_end=1131
-  _globals['_CELLCONTROLSERVICE']._serialized_start=1750
-  _globals['_CELLCONTROLSERVICE']._serialized_end=1863
+  _globals['_GRAPHPATCHBATCH']._serialized_end=736
+  _globals['_ACTUATORACK']._serialized_start=739
+  _globals['_ACTUATORACK']._serialized_end=929
+  _globals['_CELLTELEMETRYENVELOPE']._serialized_start=932
+  _globals['_CELLTELEMETRYENVELOPE']._serialized_end=1203
+  _globals['_ACTUATORCOMMAND']._serialized_start=1206
+  _globals['_ACTUATORCOMMAND']._serialized_end=1438
+  _globals['_CELLCONTROLSERVICE']._serialized_start=2248
+  _globals['_CELLCONTROLSERVICE']._serialized_end=2361
 # @@protoc_insertion_point(module_scope)

@@ -36,6 +36,14 @@ class ActuatorAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ACTUATOR_ACTION_QUARANTINE_DIVERT: _ClassVar[ActuatorAction]
     ACTUATOR_ACTION_BYPASS_HOLDING_LOOP: _ClassVar[ActuatorAction]
     ACTUATOR_ACTION_EMERGENCY_HALT: _ClassVar[ActuatorAction]
+
+class ActuatorAckStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ACTUATOR_ACK_STATUS_UNSPECIFIED: _ClassVar[ActuatorAckStatus]
+    ACTUATOR_ACK_STATUS_ACCEPTED: _ClassVar[ActuatorAckStatus]
+    ACTUATOR_ACK_STATUS_REJECTED: _ClassVar[ActuatorAckStatus]
+    ACTUATOR_ACK_STATUS_TIMEOUT: _ClassVar[ActuatorAckStatus]
+    ACTUATOR_ACK_STATUS_RESET: _ClassVar[ActuatorAckStatus]
 COLD_ZONE_UNSPECIFIED: ColdZone
 COLD_ZONE_CHILLED: ColdZone
 COLD_ZONE_FROZEN: ColdZone
@@ -54,6 +62,11 @@ ACTUATOR_ACTION_ROUTE_NORMAL: ActuatorAction
 ACTUATOR_ACTION_QUARANTINE_DIVERT: ActuatorAction
 ACTUATOR_ACTION_BYPASS_HOLDING_LOOP: ActuatorAction
 ACTUATOR_ACTION_EMERGENCY_HALT: ActuatorAction
+ACTUATOR_ACK_STATUS_UNSPECIFIED: ActuatorAckStatus
+ACTUATOR_ACK_STATUS_ACCEPTED: ActuatorAckStatus
+ACTUATOR_ACK_STATUS_REJECTED: ActuatorAckStatus
+ACTUATOR_ACK_STATUS_TIMEOUT: ActuatorAckStatus
+ACTUATOR_ACK_STATUS_RESET: ActuatorAckStatus
 
 class TelemetryFrame(_message.Message):
     __slots__ = ("sensor_id", "zone", "seq_no", "event_ts_ms", "temperature_c", "humidity_pct", "belt_speed_mps", "sensor_healthy")
@@ -110,29 +123,55 @@ class GraphEdgePatch(_message.Message):
     def __init__(self, entity_id: _Optional[str] = ..., attribute: _Optional[str] = ..., value_json: _Optional[str] = ..., valid_from_ms: _Optional[int] = ..., valid_to_ms: _Optional[int] = ..., op: _Optional[_Union[PatchOperation, str]] = ...) -> None: ...
 
 class GraphPatchBatch(_message.Message):
-    __slots__ = ("batch_id", "ingest_ts_ms", "patches")
+    __slots__ = ("batch_id", "ingest_ts_ms", "patches", "traceparent")
     BATCH_ID_FIELD_NUMBER: _ClassVar[int]
     INGEST_TS_MS_FIELD_NUMBER: _ClassVar[int]
     PATCHES_FIELD_NUMBER: _ClassVar[int]
+    TRACEPARENT_FIELD_NUMBER: _ClassVar[int]
     batch_id: str
     ingest_ts_ms: int
     patches: _containers.RepeatedCompositeFieldContainer[GraphEdgePatch]
-    def __init__(self, batch_id: _Optional[str] = ..., ingest_ts_ms: _Optional[int] = ..., patches: _Optional[_Iterable[_Union[GraphEdgePatch, _Mapping]]] = ...) -> None: ...
+    traceparent: str
+    def __init__(self, batch_id: _Optional[str] = ..., ingest_ts_ms: _Optional[int] = ..., patches: _Optional[_Iterable[_Union[GraphEdgePatch, _Mapping]]] = ..., traceparent: _Optional[str] = ...) -> None: ...
+
+class ActuatorAck(_message.Message):
+    __slots__ = ("command_id", "cell_id", "gate_id", "accepted", "ack_ts_ms", "reason", "traceparent", "status")
+    COMMAND_ID_FIELD_NUMBER: _ClassVar[int]
+    CELL_ID_FIELD_NUMBER: _ClassVar[int]
+    GATE_ID_FIELD_NUMBER: _ClassVar[int]
+    ACCEPTED_FIELD_NUMBER: _ClassVar[int]
+    ACK_TS_MS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    TRACEPARENT_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    command_id: str
+    cell_id: str
+    gate_id: int
+    accepted: bool
+    ack_ts_ms: int
+    reason: str
+    traceparent: str
+    status: ActuatorAckStatus
+    def __init__(self, command_id: _Optional[str] = ..., cell_id: _Optional[str] = ..., gate_id: _Optional[int] = ..., accepted: _Optional[bool] = ..., ack_ts_ms: _Optional[int] = ..., reason: _Optional[str] = ..., traceparent: _Optional[str] = ..., status: _Optional[_Union[ActuatorAckStatus, str]] = ...) -> None: ...
 
 class CellTelemetryEnvelope(_message.Message):
-    __slots__ = ("cell_id", "frame", "tote_event", "patch_batch")
+    __slots__ = ("cell_id", "frame", "tote_event", "patch_batch", "actuator_ack", "traceparent")
     CELL_ID_FIELD_NUMBER: _ClassVar[int]
     FRAME_FIELD_NUMBER: _ClassVar[int]
     TOTE_EVENT_FIELD_NUMBER: _ClassVar[int]
     PATCH_BATCH_FIELD_NUMBER: _ClassVar[int]
+    ACTUATOR_ACK_FIELD_NUMBER: _ClassVar[int]
+    TRACEPARENT_FIELD_NUMBER: _ClassVar[int]
     cell_id: str
     frame: TelemetryFrame
     tote_event: ToteEvent
     patch_batch: GraphPatchBatch
-    def __init__(self, cell_id: _Optional[str] = ..., frame: _Optional[_Union[TelemetryFrame, _Mapping]] = ..., tote_event: _Optional[_Union[ToteEvent, _Mapping]] = ..., patch_batch: _Optional[_Union[GraphPatchBatch, _Mapping]] = ...) -> None: ...
+    actuator_ack: ActuatorAck
+    traceparent: str
+    def __init__(self, cell_id: _Optional[str] = ..., frame: _Optional[_Union[TelemetryFrame, _Mapping]] = ..., tote_event: _Optional[_Union[ToteEvent, _Mapping]] = ..., patch_batch: _Optional[_Union[GraphPatchBatch, _Mapping]] = ..., actuator_ack: _Optional[_Union[ActuatorAck, _Mapping]] = ..., traceparent: _Optional[str] = ...) -> None: ...
 
 class ActuatorCommand(_message.Message):
-    __slots__ = ("command_id", "cell_id", "tote_id", "target_gate_id", "action", "issued_ts_ms", "z3_verdict", "unsat_core_summary")
+    __slots__ = ("command_id", "cell_id", "tote_id", "target_gate_id", "action", "issued_ts_ms", "z3_verdict", "unsat_core_summary", "traceparent")
     COMMAND_ID_FIELD_NUMBER: _ClassVar[int]
     CELL_ID_FIELD_NUMBER: _ClassVar[int]
     TOTE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -141,6 +180,7 @@ class ActuatorCommand(_message.Message):
     ISSUED_TS_MS_FIELD_NUMBER: _ClassVar[int]
     Z3_VERDICT_FIELD_NUMBER: _ClassVar[int]
     UNSAT_CORE_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    TRACEPARENT_FIELD_NUMBER: _ClassVar[int]
     command_id: str
     cell_id: str
     tote_id: str
@@ -149,4 +189,5 @@ class ActuatorCommand(_message.Message):
     issued_ts_ms: int
     z3_verdict: str
     unsat_core_summary: str
-    def __init__(self, command_id: _Optional[str] = ..., cell_id: _Optional[str] = ..., tote_id: _Optional[str] = ..., target_gate_id: _Optional[int] = ..., action: _Optional[_Union[ActuatorAction, str]] = ..., issued_ts_ms: _Optional[int] = ..., z3_verdict: _Optional[str] = ..., unsat_core_summary: _Optional[str] = ...) -> None: ...
+    traceparent: str
+    def __init__(self, command_id: _Optional[str] = ..., cell_id: _Optional[str] = ..., tote_id: _Optional[str] = ..., target_gate_id: _Optional[int] = ..., action: _Optional[_Union[ActuatorAction, str]] = ..., issued_ts_ms: _Optional[int] = ..., z3_verdict: _Optional[str] = ..., unsat_core_summary: _Optional[str] = ..., traceparent: _Optional[str] = ...) -> None: ...
