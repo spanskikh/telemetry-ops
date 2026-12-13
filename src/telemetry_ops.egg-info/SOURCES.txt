@@ -1,0 +1,10 @@
+pyproject.toml
+src/telemetry_ops/__init__.py
+src/telemetry_ops.egg-info/PKG-INFO
+src/telemetry_ops.egg-info/SOURCES.txt
+src/telemetry_ops.egg-info/dependency_links.txt
+src/telemetry_ops.egg-info/requires.txt
+src/telemetry_ops.egg-info/top_level.txt
+src/telemetry_ops/proto/__init__.py
+src/telemetry_ops/proto/telemetry/__init__.py
+src/telemetry_ops/proto/telemetry/v1/__init__.py
