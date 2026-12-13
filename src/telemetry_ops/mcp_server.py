@@ -7,14 +7,19 @@ from typing import Any
 
 from fastmcp import FastMCP
 
+from telemetry_ops.actuator_fsm import ActuatorFsm, ActuatorFsmState
 from telemetry_ops.bitemporal_graph import BitemporalGraphStore
 from telemetry_ops.chaos import simulate_cell_run
 from telemetry_ops.models import (
+    ActionKind,
+    ActuatorAck,
     BitemporalPatch,
     CellTopology,
+    GateOccupancyInterval,
     StageKind,
     TelemetryReading,
     ToteLifecycleEvent,
+    TraceContext,
     ZoneKind,
 )
 from telemetry_ops.verifier import CellInvariantVerifier
@@ -129,6 +134,83 @@ def telemetry_verify_cell_state(
         controller_ts_ms=_SYNTHETIC_EVENT_TS_MS + clock_skew_ms,
     )
     return verdict.model_dump(mode="json")
+
+
+@mcp.tool()
+def telemetry_verify_gate_occupancy(
+    gate_occupancies: list[dict[str, Any]],
+    command_dispatches: list[dict[str, Any]] | None = None,
+    actuator_acks: list[dict[str, Any]] | None = None,
+    traceparent: str | None = None,
+    deadtime_ms: int = 150,
+    ack_timeout_ms: int = 400,
+) -> dict[str, Any]:
+    """Verify INV-05 gate occupancy exclusivity and ActuatorFsm transitions."""
+    ctx = (
+        TraceContext.from_traceparent(traceparent)
+        if traceparent and traceparent.strip()
+        else TraceContext.from_env(default_seed="telemetry_verify_gate_occupancy")
+    )
+    intervals = [
+        GateOccupancyInterval.model_validate(item) for item in gate_occupancies
+    ]
+    verifier = CellInvariantVerifier(_DEFAULT_TOPOLOGY)
+    verdict = verifier.verify_gate_occupancy(intervals)
+
+    fsm = ActuatorFsm(
+        deadtime_ms=deadtime_ms,
+        ack_timeout_ms=ack_timeout_ms,
+    )
+    events: list[tuple[int, int, int, str, Any]] = []
+    for idx, raw_disp in enumerate(command_dispatches or []):
+        ts = int(raw_disp["issued_ts_ms"])
+        events.append((ts, 0, idx, "dispatch", raw_disp))
+    for idx, raw_ack in enumerate(actuator_acks or []):
+        ack_model = ActuatorAck.model_validate(raw_ack)
+        events.append((ack_model.ack_ts_ms, 1, idx, "ack", ack_model))
+
+    events.sort(key=lambda item: (item[0], item[1], item[2]))
+    for _ts, _prio, _idx, kind, payload in events:
+        if kind == "dispatch":
+            fsm.dispatch_command(
+                command_id=str(payload["command_id"]),
+                gate_id=int(payload["gate_id"]),
+                issued_ts_ms=int(payload["issued_ts_ms"]),
+            )
+        else:
+            fsm.receive_ack(payload)
+
+    violated = list(verdict.violated_invariants)
+    unsat_core = list(verdict.unsat_core)
+    fsm_fault = fsm.state == ActuatorFsmState.TIMEOUT_HALT
+    if fsm_fault:
+        fsm_label = (
+            f"inv_actuator_fsm_{fsm.halt_reason}"
+            if fsm.halt_reason
+            else "inv_actuator_fsm_timeout_halt"
+        )
+        if fsm_label not in violated:
+            violated.append(fsm_label)
+        if fsm_label not in unsat_core:
+            unsat_core.append(fsm_label)
+
+    overall_sat = verdict.sat and not fsm_fault
+    action = (
+        ActionKind.ROUTE_NORMAL if overall_sat else ActionKind.EMERGENCY_HALT
+    )
+    return {
+        "sat": overall_sat,
+        "recommended_action": str(action),
+        "violated_invariants": violated,
+        "unsat_core": unsat_core,
+        "fsm_state": str(fsm.state),
+        "fsm_reason": fsm.halt_reason,
+        "solver_ms": verdict.solver_ms,
+        "traceparent": ctx.traceparent,
+        "trace_id": ctx.trace_id,
+        "span_id": ctx.span_id,
+        "openinference_span_kind": ctx.openinference_span_kind,
+    }
 
 
 @mcp.tool()

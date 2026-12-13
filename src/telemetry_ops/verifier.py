@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections.abc import Sequence
 from fractions import Fraction
 from typing import Any
 
@@ -13,10 +14,12 @@ from telemetry_ops.codec import action_to_proto
 from telemetry_ops.models import (
     ActionKind,
     CellTopology,
+    GateOccupancyInterval,
     StageKind,
     TelemetryReading,
     ToteLifecycleEvent,
     VerificationVerdict,
+    validate_traceparent,
 )
 from telemetry_ops.proto.telemetry.v1 import cell_pb2
 
@@ -29,12 +32,60 @@ _ACTION_PRIORITY: dict[ActionKind, int] = {
 }
 
 _TIMEOUT_LABEL = "solver_timeout_unknown"
+_INV_GATE_OCCUPANCY = "inv_gate_occupancy_exclusivity"
 
 
 def _real_val(value: float) -> Any:
     """Convert a finite Python float to an exact Z3 rational."""
     frac = Fraction(str(value))
     return z3.Q(frac.numerator, frac.denominator)
+
+
+def _encode_gate_occupancy_qf_lia(
+    solver: Any,
+    occupancies: Sequence[GateOccupancyInterval],
+    topology: CellTopology,
+) -> Any:
+    """Encode INV-05 half-open gate occupancy exclusivity in Z3 QF_LIA."""
+    if not occupancies:
+        return z3.BoolVal(True)
+
+    valid_gate_ids = sorted(g.gate_id for g in topology.gates)
+    gate_vars: list[Any] = []
+    from_vars: list[Any] = []
+    to_vars: list[Any] = []
+    clauses: list[Any] = []
+
+    for idx, interval in enumerate(occupancies):
+        g_var = z3.Int(f"occ_gate_{idx}")
+        vf_var = z3.Int(f"occ_from_{idx}")
+        vt_var = z3.Int(f"occ_to_{idx}")
+        solver.add(
+            g_var == interval.gate_id,
+            vf_var == interval.valid_from_ms,
+            vt_var == interval.valid_to_ms,
+        )
+        gate_vars.append(g_var)
+        from_vars.append(vf_var)
+        to_vars.append(vt_var)
+
+        membership = z3.Or(*[g_var == gid for gid in valid_gate_ids])
+        clauses.append(membership)
+        clauses.append(vf_var < vt_var)
+
+    for i in range(len(occupancies)):
+        for j in range(i + 1, len(occupancies)):
+            if occupancies[i].tote_id == occupancies[j].tote_id:
+                continue
+            disjoint = z3.Or(
+                to_vars[i] <= from_vars[j],
+                to_vars[j] <= from_vars[i],
+            )
+            clauses.append(
+                z3.Implies(gate_vars[i] == gate_vars[j], disjoint)
+            )
+
+    return z3.And(*clauses) if clauses else z3.BoolVal(True)
 
 
 class CellInvariantVerifier:
@@ -60,6 +111,61 @@ class CellInvariantVerifier:
         """Return configured Z3 solver timeout in milliseconds."""
         return self._timeout_ms
 
+    def verify_gate_occupancy(
+        self,
+        gate_occupancies: Sequence[GateOccupancyInterval],
+    ) -> VerificationVerdict:
+        """Verify INV-05 gate occupancy exclusivity in pure Z3 QF_LIA."""
+        started = time.perf_counter()
+        if not gate_occupancies:
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+            return VerificationVerdict(
+                sat=True,
+                recommended_action=ActionKind.ROUTE_NORMAL,
+                violated_invariants=[],
+                unsat_core=[],
+                solver_ms=elapsed_ms,
+            )
+
+        solver = z3.SolverFor("QF_LIA")
+        solver.set("timeout", self._timeout_ms)
+        solver.set("unsat_core", True)
+        solver.set("core.minimize", True)
+
+        occ_expr = _encode_gate_occupancy_qf_lia(
+            solver, gate_occupancies, self._topology
+        )
+        solver.assert_and_track(occ_expr, _INV_GATE_OCCUPANCY)
+        result = solver.check()
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+
+        if result == z3.sat:
+            return VerificationVerdict(
+                sat=True,
+                recommended_action=ActionKind.ROUTE_NORMAL,
+                violated_invariants=[],
+                unsat_core=[],
+                solver_ms=elapsed_ms,
+            )
+        if result == z3.unknown:
+            return VerificationVerdict(
+                sat=False,
+                recommended_action=ActionKind.EMERGENCY_HALT,
+                violated_invariants=[_TIMEOUT_LABEL],
+                unsat_core=[_TIMEOUT_LABEL],
+                solver_ms=elapsed_ms,
+            )
+        core = sorted(str(item) for item in solver.unsat_core()) or [
+            _INV_GATE_OCCUPANCY
+        ]
+        return VerificationVerdict(
+            sat=False,
+            recommended_action=ActionKind.EMERGENCY_HALT,
+            violated_invariants=list(core),
+            unsat_core=core,
+            solver_ms=elapsed_ms,
+        )
+
     def verify(
         self,
         reading: TelemetryReading,
@@ -68,6 +174,7 @@ class CellInvariantVerifier:
         elapsed_since_last_gate_ms: int = 250,
         heartbeat_age_ms: int = 50,
         controller_ts_ms: int | None = None,
+        gate_occupancies: Sequence[GateOccupancyInterval] | None = None,
     ) -> VerificationVerdict:
         """Verify cell telemetry and tote state against safety invariants."""
         if not math.isfinite(excursion_duration_s):
@@ -149,6 +256,18 @@ class CellInvariantVerifier:
                 ActionKind.EMERGENCY_HALT,
             ),
         ]
+
+        if gate_occupancies:
+            occ_expr = _encode_gate_occupancy_qf_lia(
+                solver, gate_occupancies, topo
+            )
+            invariants.append(
+                (
+                    _INV_GATE_OCCUPANCY,
+                    occ_expr,
+                    ActionKind.EMERGENCY_HALT,
+                )
+            )
 
         if (
             tote is not None
@@ -274,6 +393,8 @@ class CellInvariantVerifier:
         tote: ToteLifecycleEvent | None,
         command_id: str,
         issued_ts_ms: int,
+        *,
+        traceparent: str = "",
     ) -> cell_pb2.ActuatorCommand:
         """Build a Protobuf ActuatorCommand from a Z3 VerificationVerdict."""
         if issued_ts_ms < 0:
@@ -288,7 +409,7 @@ class CellInvariantVerifier:
         else:
             target_gate_id = 0
 
-        return cell_pb2.ActuatorCommand(
+        cmd = cell_pb2.ActuatorCommand(
             command_id=command_id,
             cell_id=self._topology.cell_id,
             tote_id=tote.tote_id if tote is not None else "",
@@ -298,3 +419,6 @@ class CellInvariantVerifier:
             z3_verdict="SAT" if verdict.sat else "UNSAT",
             unsat_core_summary=", ".join(verdict.unsat_core),
         )
+        if traceparent.strip():
+            cmd.traceparent = validate_traceparent(traceparent)
+        return cmd

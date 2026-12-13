@@ -7,16 +7,19 @@ from typing import Literal
 
 from telemetry_ops.models import (
     ActionKind,
+    ActuatorAck,
+    ActuatorAckStatus,
     BitemporalPatch,
     StageKind,
     TelemetryReading,
     ToteLifecycleEvent,
     ZoneKind,
+    validate_traceparent,
 )
 from telemetry_ops.proto.telemetry.v1 import cell_pb2
 
 PatchOp = Literal["UPSERT", "CLOSE_INTERVAL"]
-EnvelopeKind = Literal["frame", "tote_event", "patch_batch"]
+EnvelopeKind = Literal["frame", "tote_event", "patch_batch", "actuator_ack"]
 
 _ZONE_TO_PROTO: dict[ZoneKind, cell_pb2.ColdZone] = {
     ZoneKind.CHILLED: cell_pb2.COLD_ZONE_CHILLED,
@@ -58,6 +61,16 @@ _PROTO_TO_ACTION: dict[int, ActionKind] = {
     int(v): k for k, v in _ACTION_TO_PROTO.items()
 }
 
+_ACK_STATUS_TO_PROTO: dict[ActuatorAckStatus, cell_pb2.ActuatorAckStatus] = {
+    ActuatorAckStatus.ACCEPTED: cell_pb2.ACTUATOR_ACK_STATUS_ACCEPTED,
+    ActuatorAckStatus.REJECTED: cell_pb2.ACTUATOR_ACK_STATUS_REJECTED,
+    ActuatorAckStatus.TIMEOUT: cell_pb2.ACTUATOR_ACK_STATUS_TIMEOUT,
+    ActuatorAckStatus.RESET: cell_pb2.ACTUATOR_ACK_STATUS_RESET,
+}
+_PROTO_TO_ACK_STATUS: dict[int, ActuatorAckStatus] = {
+    int(v): k for k, v in _ACK_STATUS_TO_PROTO.items()
+}
+
 
 @dataclass(frozen=True, slots=True)
 class DecodedPatchBatch:
@@ -66,6 +79,7 @@ class DecodedPatchBatch:
     batch_id: str
     ingest_ts_ms: int
     patches: tuple[BitemporalPatch, ...]
+    traceparent: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,13 +88,23 @@ class DecodedEnvelope:
 
     cell_id: str
     kind: EnvelopeKind
-    payload: TelemetryReading | ToteLifecycleEvent | DecodedPatchBatch
+    payload: (
+        TelemetryReading | ToteLifecycleEvent | DecodedPatchBatch | ActuatorAck
+    )
+    traceparent: str = ""
 
 
 def _require_non_negative_ts(name: str, value: int) -> int:
     if value < 0:
         raise ValueError(f"{name} must be non-negative, got {value}")
     return value
+
+
+def _optional_traceparent(raw: str) -> str:
+    clean = raw.strip()
+    if not clean:
+        return ""
+    return validate_traceparent(clean)
 
 
 def zone_to_proto(zone: ZoneKind) -> cell_pb2.ColdZone:
@@ -132,6 +156,23 @@ def action_from_proto(action: int) -> ActionKind:
     resolved = _PROTO_TO_ACTION.get(int(action))
     if resolved is None:
         raise ValueError(f"Unsupported or unspecified ActuatorAction: {action}")
+    return resolved
+
+
+def actuator_ack_status_to_proto(
+    status: ActuatorAckStatus,
+) -> cell_pb2.ActuatorAckStatus:
+    """Convert domain ActuatorAckStatus to Protobuf ActuatorAckStatus."""
+    return _ACK_STATUS_TO_PROTO[status]
+
+
+def actuator_ack_status_from_proto(status: int) -> ActuatorAckStatus:
+    """Convert Protobuf ActuatorAckStatus, rejecting UNSPECIFIED."""
+    resolved = _PROTO_TO_ACK_STATUS.get(int(status))
+    if resolved is None:
+        raise ValueError(
+            f"Unsupported or unspecified ActuatorAckStatus: {status}"
+        )
     return resolved
 
 
@@ -236,11 +277,14 @@ def graph_patch_batch_to_proto(
 ) -> cell_pb2.GraphPatchBatch:
     """Serialize DecodedPatchBatch into Protobuf GraphPatchBatch."""
     _require_non_negative_ts("ingest_ts_ms", batch.ingest_ts_ms)
-    return cell_pb2.GraphPatchBatch(
+    proto_batch = cell_pb2.GraphPatchBatch(
         batch_id=batch.batch_id,
         ingest_ts_ms=batch.ingest_ts_ms,
         patches=[graph_edge_patch_to_proto(p) for p in batch.patches],
     )
+    if batch.traceparent:
+        proto_batch.traceparent = validate_traceparent(batch.traceparent)
+    return proto_batch
 
 
 def graph_patch_batch_from_proto(
@@ -251,10 +295,67 @@ def graph_patch_batch_from_proto(
         raise ValueError("batch_id must not be blank")
     ingest_ts_ms = _require_non_negative_ts("ingest_ts_ms", batch.ingest_ts_ms)
     patches = tuple(graph_edge_patch_from_proto(p) for p in batch.patches)
+    traceparent = (
+        _optional_traceparent(batch.traceparent)
+        if batch.HasField("traceparent")
+        else ""
+    )
     return DecodedPatchBatch(
         batch_id=batch.batch_id,
         ingest_ts_ms=ingest_ts_ms,
         patches=patches,
+        traceparent=traceparent,
+    )
+
+
+def actuator_ack_to_proto(ack: ActuatorAck) -> cell_pb2.ActuatorAck:
+    """Serialize ActuatorAck into Protobuf ActuatorAck."""
+    _require_non_negative_ts("ack_ts_ms", ack.ack_ts_ms)
+    resolved_status = ack.status or (
+        ActuatorAckStatus.ACCEPTED
+        if ack.accepted
+        else ActuatorAckStatus.REJECTED
+    )
+    proto_ack = cell_pb2.ActuatorAck(
+        command_id=ack.command_id,
+        cell_id=ack.cell_id,
+        gate_id=ack.gate_id,
+        accepted=ack.accepted,
+        ack_ts_ms=ack.ack_ts_ms,
+        reason=ack.reason,
+        status=actuator_ack_status_to_proto(resolved_status),
+    )
+    if ack.traceparent:
+        proto_ack.traceparent = validate_traceparent(ack.traceparent)
+    return proto_ack
+
+
+def actuator_ack_from_proto(ack: cell_pb2.ActuatorAck) -> ActuatorAck:
+    """Deserialize and validate Protobuf ActuatorAck."""
+    ack_ts_ms = _require_non_negative_ts("ack_ts_ms", ack.ack_ts_ms)
+    traceparent = (
+        _optional_traceparent(ack.traceparent)
+        if ack.HasField("traceparent")
+        else ""
+    )
+    status = (
+        actuator_ack_status_from_proto(ack.status)
+        if ack.HasField("status")
+        else (
+            ActuatorAckStatus.ACCEPTED
+            if ack.accepted
+            else ActuatorAckStatus.REJECTED
+        )
+    )
+    return ActuatorAck(
+        command_id=ack.command_id,
+        cell_id=ack.cell_id,
+        gate_id=ack.gate_id,
+        accepted=ack.accepted,
+        ack_ts_ms=ack_ts_ms,
+        reason=ack.reason,
+        traceparent=traceparent,
+        status=status,
     )
 
 
@@ -267,22 +368,37 @@ def decode_envelope(
     branch = envelope.WhichOneof("payload")
     if branch is None:
         raise ValueError("Envelope payload oneof must be populated")
+    traceparent = (
+        _optional_traceparent(envelope.traceparent)
+        if envelope.HasField("traceparent")
+        else ""
+    )
     if branch == "frame":
         return DecodedEnvelope(
             cell_id=envelope.cell_id,
             kind="frame",
             payload=telemetry_frame_from_proto(envelope.frame),
+            traceparent=traceparent,
         )
     if branch == "tote_event":
         return DecodedEnvelope(
             cell_id=envelope.cell_id,
             kind="tote_event",
             payload=tote_event_from_proto(envelope.tote_event),
+            traceparent=traceparent,
         )
     if branch == "patch_batch":
         return DecodedEnvelope(
             cell_id=envelope.cell_id,
             kind="patch_batch",
             payload=graph_patch_batch_from_proto(envelope.patch_batch),
+            traceparent=traceparent,
+        )
+    if branch == "actuator_ack":
+        return DecodedEnvelope(
+            cell_id=envelope.cell_id,
+            kind="actuator_ack",
+            payload=actuator_ack_from_proto(envelope.actuator_ack),
+            traceparent=traceparent,
         )
     raise ValueError(f"Unknown envelope payload branch: {branch}")
