@@ -2,6 +2,20 @@
 
 All notable changes to `spanskikh/telemetry-ops` are documented in this file.
 
+## [0.3.0] - 2026-12-15 — CR-052: Read-Only Bitemporal DuckDB Reporting Surface (FEAT-033)
+### Objective & Risk Mitigated
+- **Closed Residual Risk:** Added standardized `ClusterDomainReport` v1.0.0 read-only DuckDB exporter (`export_telemetry_report`) preventing accidental DB creation, write-lock contention, or byte mutation during operational reporting.
+- **Traceability:** Change Request `CR-052` (`FEAT-033`, `CAPA-025`, `CAPA-022`).
+
+### Added & Changed
+- `src/telemetry_ops/reporting.py` & `tests/test_reporting.py` (`AC-04`): Repo-local `ClusterDomainReport` (`extra="forbid"`, `schema_version="1.0.0"`) and `export_telemetry_report()` querying `applied_batches`, `bitemporal_edges`, and `batch_patches` strictly with `read_only=True` and safe missing/empty-DB `WARN` fallback.
+- `pyproject.toml`, `src/telemetry_ops/__init__.py`, & `CHANGELOG.md`: Synchronized `CAPA-025` minor bump `0.2.0 -> 0.3.0`.
+
+### Verification Evidence
+- `./scripts/run_logged.sh cr052_ruff -- .venv/bin/ruff check src tests`: `All checks passed!` (`EXIT_CODE: 0`).
+- `./scripts/run_logged.sh cr052_mypy -- .venv/bin/mypy src tests --strict`: `Success: no issues found in 23 source files` (`EXIT_CODE: 0`).
+- `.venv/bin/pytest -v -m "not integration"`: `47 passed, 2 deselected` (`EXIT_CODE: 0`).
+
 ## [0.2.0] - 2026-12-13 — CR-043: Gate Occupancy INV-05, ActuatorFsm & W3C Trace Propagation (FEAT-017, BUG-009, CAPA-001)
 ### Added
 - **Additive Protobuf Edition 2023 Wire Extensions (`protos/telemetry/v1/cell.proto`):** Added `ActuatorAckStatus` enum, `ActuatorAck` message (plus `actuator_ack` oneof branch on `CellTelemetryEnvelope`), and W3C `traceparent` propagation across `GraphPatchBatch`, `CellTelemetryEnvelope`, and `ActuatorCommand`.
