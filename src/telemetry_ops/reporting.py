@@ -146,3 +146,118 @@ def export_telemetry_report(
         metrics=metrics,
         alerts=[],
     )
+
+
+def _resolve_fin_stream_db_path(db_path: Path | str | None) -> Path:
+    """Resolve fin_stream DuckDB file path without creating directories."""
+    if db_path is not None and str(db_path).strip():
+        return Path(db_path).expanduser()
+    env_val = os.environ.get("TELEMETRY_FIN_STREAM_DB_PATH", "").strip()
+    if env_val:
+        return Path(env_val).expanduser()
+    return Path("data/fin_stream.duckdb")
+
+
+def export_fin_stream_report(
+    db_path: Path | str | None = None,
+) -> ClusterDomainReport:
+    """Export read-only fin_stream tick statistics from DuckDB.
+
+    Args:
+        db_path: Optional path to a FinStreamStore DuckDB file.
+
+    Returns:
+        Schema-validated ClusterDomainReport (v1.0.0) without mutating or
+        creating any DuckDB file on disk.
+    """
+    ts = _utc_now_iso()
+    target = _resolve_fin_stream_db_path(db_path)
+    empty_metrics: dict[str, Any] = {
+        "tick_count": 0,
+        "symbol_count": 0,
+        "min_event_ts_ms": None,
+        "max_event_ts_ms": None,
+        "ticks_by_symbol": {},
+    }
+
+    if not target.is_file():
+        return ClusterDomainReport(
+            repo="telemetry-ops",
+            domain="telemetry_fin_stream",
+            generated_at_utc=ts,
+            status="WARN",
+            metrics=empty_metrics,
+            alerts=["FIN_STREAM_DB_MISSING"],
+        )
+
+    # INVARIANT: Open strictly read_only=True to avoid write locks/mutations.
+    conn = duckdb.connect(str(target), read_only=True)
+    try:
+        table_rows = conn.execute(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'main'"
+        ).fetchall()
+        tables = {str(row[0]) for row in table_rows}
+
+        tick_count = 0
+        symbol_count = 0
+        min_event_ts_ms: int | None = None
+        max_event_ts_ms: int | None = None
+        ticks_by_symbol: dict[str, int] = {}
+
+        if "fin_stream_ticks" in tables:
+            agg_sql = " ".join(
+                (
+                    "SELECT COUNT(*), COUNT(DISTINCT symbol),",
+                    "MIN(event_ts_ms), MAX(event_ts_ms)",
+                    "FROM fin_stream_ticks",
+                )
+            )
+            agg_row = conn.execute(agg_sql).fetchone()
+            if agg_row is not None:
+                tick_count = int(agg_row[0])
+                symbol_count = int(agg_row[1])
+                min_event_ts_ms = (
+                    int(agg_row[2]) if agg_row[2] is not None else None
+                )
+                max_event_ts_ms = (
+                    int(agg_row[3]) if agg_row[3] is not None else None
+                )
+
+            sym_sql = " ".join(
+                (
+                    "SELECT symbol, COUNT(*) FROM fin_stream_ticks",
+                    "GROUP BY symbol ORDER BY symbol ASC",
+                )
+            )
+            sym_rows = conn.execute(sym_sql).fetchall()
+            ticks_by_symbol = {str(row[0]): int(row[1]) for row in sym_rows}
+    finally:
+        conn.close()
+
+    metrics: dict[str, Any] = {
+        "tick_count": tick_count,
+        "symbol_count": symbol_count,
+        "min_event_ts_ms": min_event_ts_ms,
+        "max_event_ts_ms": max_event_ts_ms,
+        "ticks_by_symbol": ticks_by_symbol,
+    }
+
+    if tick_count == 0:
+        return ClusterDomainReport(
+            repo="telemetry-ops",
+            domain="telemetry_fin_stream",
+            generated_at_utc=ts,
+            status="WARN",
+            metrics=metrics,
+            alerts=["FIN_STREAM_EMPTY_DB"],
+        )
+
+    return ClusterDomainReport(
+        repo="telemetry-ops",
+        domain="telemetry_fin_stream",
+        generated_at_utc=ts,
+        status="OK",
+        metrics=metrics,
+        alerts=[],
+    )

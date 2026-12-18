@@ -1,0 +1,16 @@
+edition = "2023";
+
+package telemetry.v1;
+
+option features.field_presence = EXPLICIT;
+
+message FinStreamTick {
+  string symbol = 1;
+  int64 seq_no = 2;
+  int64 event_ts_ms = 3;
+  int64 bid_ticks = 4;
+  int64 ask_ticks = 5;
+  int64 bid_qty = 6;
+  int64 ask_qty = 7;
+  int64 tick_size_minor = 8;
+}
