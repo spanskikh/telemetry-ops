@@ -2,6 +2,12 @@
 
 All notable changes to `spanskikh/telemetry-ops` are documented in this file.
 
+## [0.4.0] - 2026-12-18 — FEAT-030: Financial Stream Verification Surface
+
+### Added
+- `fin_stream` protobuf schema, Z3 `FIN-STR-01..04` invariants, DuckDB store, and read-only report (`76` offline tests).
+- `pyproject.toml`, `src/telemetry_ops/__init__.py`, & `CHANGELOG.md`: Synchronized `CAPA-025` minor bump `0.3.0 -> 0.4.0`.
+
 ## [0.3.0] - 2026-12-15 — CR-052: Read-Only Bitemporal DuckDB Reporting Surface (FEAT-033)
 ### Objective & Risk Mitigated
 - **Closed Residual Risk:** Added standardized `ClusterDomainReport` v1.0.0 read-only DuckDB exporter (`export_telemetry_report`) preventing accidental DB creation, write-lock contention, or byte mutation during operational reporting.
